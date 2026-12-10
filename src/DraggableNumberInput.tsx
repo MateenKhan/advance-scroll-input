@@ -42,6 +42,8 @@ export interface DraggableNumberInputProps extends ScrollComponentEvents {
   pixelsPerTick?: number;
   /** Suffix shown after the number when the field is idle. */
   unit?: string;
+  /** Shows the settled number in another form, e.g. stacked inch fractions. */
+  idleFormat?: (text: string) => string;
   disabled?: boolean;
   readOnly?: boolean;
 

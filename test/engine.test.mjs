@@ -20,6 +20,7 @@ import {
   rollerPaintedExtent,
   rollerFit,
   rollerArrowTapTarget,
+  formatInchesSixteenths,
 } from '../dist/index.js';
 
 let pass = 0;
@@ -515,6 +516,26 @@ for (const [label, px] of [
     /@media \(pointer: coarse\)[\s\S]*?--sc-roller-height:\s*var\(--sc-roller-height-coarse/.test(css),
   );
 }
+
+/* ------------------------------------------------------- inch fractions */
+
+const SIXTEENTH_CASES = [
+  [4.4375, '4⁷⁄₁₆'],
+  [1.1875, '1³⁄₁₆'],
+  [0.4375, '⁷⁄₁₆'],
+  [0.5, '⁸⁄₁₆'],
+  [4, '4'],
+  [0, '0'],
+  [0.001, '0'],
+  [-4.4375, '-4⁷⁄₁₆'],
+  [4.46, '4⁷⁄₁₆'],
+  [12.0625, '12¹⁄₁₆'],
+];
+for (const [inches, expected] of SIXTEENTH_CASES) {
+  const got = formatInchesSixteenths(inches);
+  ok(`${inches} in shows as ${expected}`, got === expected, `-> ${JSON.stringify(got)}`);
+}
+ok('a non-number shows nothing', formatInchesSixteenths(NaN) === null);
 
 /* ------------------------------------------------------------ report */
 

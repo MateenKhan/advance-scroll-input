@@ -4,6 +4,7 @@ import type { DraggableNumberInputProps, ScrollComponentHandle } from './Draggab
 import {
   Unit,
   formatFromMm,
+  formatInchesSixteenths,
   fromMm,
   isParsableDimension,
   parseDimensionToMm,
@@ -12,6 +13,13 @@ import {
 } from './units';
 import { evaluateExpression, isPlainDimension } from './expression';
 import type { ChangeSource } from './events';
+
+const SIXTEENTH_INCH = 1 / 16;
+
+const sixteenthsText = (text: string): string => {
+  if (text.trim() === '') return text;
+  return formatInchesSixteenths(Number(text)) ?? text;
+};
 
 export interface DimensionInputProps
   extends Omit<
@@ -130,11 +138,13 @@ export function createDimensionInput(Base: BaseComponent, displayName: string) {
 
     return (
       <Base
+        step={unit === Unit.INCH ? SIXTEENTH_INCH : undefined}
         {...rest}
         ref={ref}
         value={displayValue}
         onChange={handleChange}
         unit={hideUnitSuffix ? undefined : unit}
+        idleFormat={unit === Unit.INCH ? sixteenthsText : undefined}
         onValueChange={onValueChange}
         onCommit={handleCommit}
         inspectText={inspectText}

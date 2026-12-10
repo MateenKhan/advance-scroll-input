@@ -41,6 +41,8 @@ export interface UseScrubberOptions extends ScrollComponentEvents {
   enableWheel?: boolean;
   /** Suffix rendered after the number when idle, e.g. `mm`. */
   unit?: string;
+  /** Shows the settled number in another form (e.g. fractions); typed text stays plain. */
+  idleFormat?: (text: string) => string;
   /** Override the display formatter. */
   format?: (v: number | string | '') => string;
   /**
@@ -117,6 +119,7 @@ export function useScrubber(options: UseScrubberOptions) {
     enableKeyboardStep = true,
     enableWheel = false,
     unit,
+    idleFormat,
     format = formatDisplay,
     inspectText,
     parseValue,
@@ -735,10 +738,10 @@ export function useScrubber(options: UseScrubberOptions) {
 
   // The unit suffix is only appended to a settled, valid number — never to a
   // formula being edited, and never to a rejected entry.
-  const displayText =
-    !isFocused && !isDragging && committedError === null && unit && localText !== ''
-      ? `${localText} ${unit}`
-      : localText;
+  const notTyping = !isFocused && committedError === null && localText !== '';
+  const shownText = notTyping && idleFormat ? idleFormat(localText) : localText;
+  const isSettled = notTyping && !isDragging;
+  const displayText = isSettled && unit ? `${shownText} ${unit}` : shownText;
 
   const isDraggingUp = isDragging && pullDistance < -2;
   const isDraggingDown = isDragging && pullDistance > 2;

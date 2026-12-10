@@ -83,4 +83,5 @@ export {
   parseUnitFromString,
   isParsableDimension,
   formatFromMm,
+  formatInchesSixteenths,
 } from './units';

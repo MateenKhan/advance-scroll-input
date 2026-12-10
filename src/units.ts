@@ -180,3 +180,30 @@ export function isParsableDimension(input: string): boolean {
 export const formatFromMm = (valueMm: number, unit: Unit, decimals = 4): number => {
   return parseFloat(fromMm(valueMm, unit).toFixed(decimals));
 };
+
+const SUPERSCRIPT_DIGITS = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+const SUBSCRIPT_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+const SIXTEENTHS_PER_INCH = 16;
+const FRACTION_SLASH = '⁄';
+
+const digitsAs = (glyphs: string[], value: number): string =>
+  String(value)
+    .split('')
+    .map((digit) => glyphs[Number(digit)])
+    .join('');
+
+/**
+ * Inches to whole inches plus a sixteenth, written with stacked digits:
+ * `4.4375` -> `4⁷⁄₁₆`, `0.4375` -> `⁷⁄₁₆`. Rounds to the nearest sixteenth.
+ */
+export const formatInchesSixteenths = (inches: number): string | null => {
+  if (!Number.isFinite(inches)) return null;
+  const sixteenths = Math.round(Math.abs(inches) * SIXTEENTHS_PER_INCH);
+  if (sixteenths === 0) return '0';
+  const sign = inches < 0 ? '-' : '';
+  const whole = Math.floor(sixteenths / SIXTEENTHS_PER_INCH);
+  const numerator = sixteenths % SIXTEENTHS_PER_INCH;
+  if (numerator === 0) return `${sign}${whole}`;
+  const fraction = `${digitsAs(SUPERSCRIPT_DIGITS, numerator)}${FRACTION_SLASH}${digitsAs(SUBSCRIPT_DIGITS, SIXTEENTHS_PER_INCH)}`;
+  return whole === 0 ? `${sign}${fraction}` : `${sign}${whole}${fraction}`;
+};
