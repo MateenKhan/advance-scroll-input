@@ -44,6 +44,8 @@ export interface DraggableNumberInputProps extends ScrollComponentEvents {
   unit?: string;
   /** Shows the settled number in another form, e.g. stacked inch fractions. */
   idleFormat?: (text: string) => string;
+  /** Keep the settled format on focus and steps until the user types. */
+  formatOnFocus?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
 

@@ -80,8 +80,20 @@ export const unitOfMark = (mark: string): Unit | null => {
   return null;
 };
 
+// Only accept complete sixteenths emitted by formatInchesSixteenths.
+const STACKED_SIXTEENTHS = /(?:¹[⁰¹²³⁴⁵]|[¹²³⁴⁵⁶⁷⁸⁹])⁄₁₆(?!\d)/g;
+const LEADING_SIXTEENTH = new RegExp(`^${STACKED_SIXTEENTHS.source}`);
+export const stackedSixteenthAt = (input: string, index: number): string =>
+  LEADING_SIXTEENTH.exec(input.slice(index, index + 6))?.[0] ?? '';
+
 export const straightenMarks = (input: string): string =>
-  input.replace(FOOT_MARK_PATTERN, "'").replace(INCH_MARK_PATTERN, '"');
+  input
+    .replace(FOOT_MARK_PATTERN, "'")
+    .replace(INCH_MARK_PATTERN, '"')
+    .replace(STACKED_SIXTEENTHS, (fraction) => {
+      const numerator = Number(fraction.split('⁄')[0].normalize('NFKC'));
+      return String(numerator / SIXTEENTHS_PER_INCH).replace(/^0/, '');
+    });
 
 const NUMBER_SOURCE = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+)`;
 const UNIT_SOURCE = String.raw`(?:millimeters?|centimeters?|decimeters?|meters?|inch(?:es)?|feet|foot|pixels?|mm|cm|dm|ft|in|px|m|"|')`;

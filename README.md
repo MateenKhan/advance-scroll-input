@@ -95,6 +95,12 @@ Opens a page with live inputs, a unit switcher, and a scrolling log of **every e
 
 ## Accepted input formats
 
+In inch mode, `DimensionInput` shows compact sixteenths such as `95⁹⁄₁₆` when idle,
+focused or stepped. Type a new measurement normally (for example `95 9/16`),
+or append an expression such as `*2` to the displayed fraction. Focusing and
+leaving the field preserves the original millimetres. Set `formatOnFocus={false}`
+to use the plain editor on focus.
+
 Anything in this table can be typed into a `DimensionInput`, whatever unit it's currently displaying. A bare number is read as the current display unit.
 
 | You type       | Meaning                | Result       |
