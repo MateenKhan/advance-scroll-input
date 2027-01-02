@@ -43,6 +43,8 @@ export interface UseScrubberOptions extends ScrollComponentEvents {
   unit?: string;
   /** Shows the settled number in another form (e.g. fractions); typed text stays plain. */
   idleFormat?: (text: string) => string;
+  /** Keep the settled format on focus and steps until the user types. */
+  formatOnFocus?: boolean;
   /** Override the display formatter. */
   format?: (v: number | string | '') => string;
   /**
@@ -120,6 +122,7 @@ export function useScrubber(options: UseScrubberOptions) {
     enableWheel = false,
     unit,
     idleFormat,
+    formatOnFocus = false,
     format = formatDisplay,
     inspectText,
     parseValue,
@@ -164,6 +167,7 @@ export function useScrubber(options: UseScrubberOptions) {
   const [hoveredArrow, setHoveredArrow] = useState<'up' | 'down' | null>(null);
 
   const [localText, setLocalText] = useState(format(value));
+  const [editing, setEditing] = useState(false);
   const cancelNextBlur = useRef(false);
   const lastEmittedText = useRef<string | null>(null);
 
@@ -181,7 +185,10 @@ export function useScrubber(options: UseScrubberOptions) {
     setCommittedError(e);
   }, []);
   /** A gesture changed the value, so any stale formula no longer describes it. */
-  const clearFormula = useCallback(() => setFormulaState(null, null), [setFormulaState]);
+  const clearFormula = useCallback(() => {
+    setEditing(false);
+    setFormulaState(null, null);
+  }, [setFormulaState]);
 
   useEffect(() => {
     // A rejected entry stays on screen verbatim until it's corrected or
@@ -196,6 +203,7 @@ export function useScrubber(options: UseScrubberOptions) {
   const numericValue =
     typeof value === 'number' ? value : typeof value === 'string' ? parseFloat(value) : 0;
   const safeValue = isNaN(numericValue) ? 0 : numericValue;
+  const keepFormat = formatOnFocus && !!idleFormat && committedError === null && !editing;
 
   // Positive-only by default: an absent `min` becomes 0, and a negative one is
   // lifted to 0 unless the caller opts into negatives.
@@ -300,6 +308,11 @@ export function useScrubber(options: UseScrubberOptions) {
   /** Commits typed text, keeping a bad entry on screen instead of losing it. */
   const emitText = useCallback(
     (text: string, source: ChangeSource) => {
+      // A rounded display is not an edit. Re-parsing it can change the stock size.
+      if (keepFormat) {
+        handlers.current.onCommit?.(safeValue, source);
+        return safeValue;
+      }
       const r = resolve(text);
 
       if (!r.ok || r.value === undefined) {
@@ -321,8 +334,9 @@ export function useScrubber(options: UseScrubberOptions) {
       onChange({ target: { value: out } });
       handlers.current.onValueChange?.(clamped, source);
       handlers.current.onCommit?.(clamped, source);
+      return clamped;
     },
-    [resolve, clamp, onChange, formula, setFormulaState],
+    [resolve, clamp, onChange, formula, setFormulaState, keepFormat, safeValue],
   );
 
   const buildMeta = useCallback(
@@ -616,6 +630,7 @@ export function useScrubber(options: UseScrubberOptions) {
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
       setIsFocused(true);
+      setEditing(formulaRef.current.e !== null || formulaRef.current.f !== null);
 
       // Focusing replays the formula behind the value rather than the result,
       // and keeps a rejected entry on screen so it can be corrected.
@@ -629,7 +644,10 @@ export function useScrubber(options: UseScrubberOptions) {
         requestAnimationFrame(() => {
           if (!inputRef.current) return;
           if (selectOnFocus) inputRef.current.select();
-          else inputRef.current.setSelectionRange(next.length, next.length);
+          else {
+            const end = inputRef.current.value.length;
+            inputRef.current.setSelectionRange(end, end);
+          }
         });
       }
       handlers.current.onFocus?.(e);
@@ -639,16 +657,17 @@ export function useScrubber(options: UseScrubberOptions) {
 
   /** Rolls a rejected entry back to the last good value. */
   const revert = useCallback(() => {
-    setFormulaState(null, null);
+    clearFormula();
     const restored = format(value);
     setLocalText(restored);
     lastEmittedText.current = null;
     handlers.current.onRevert?.(safeValue);
     return safeValue;
-  }, [format, value, safeValue, setFormulaState]);
+  }, [format, value, safeValue, clearFormula]);
 
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
+      setEditing(false);
       if (cancelNextBlur.current) {
         cancelNextBlur.current = false;
         setIsFocused(false);
@@ -668,11 +687,14 @@ export function useScrubber(options: UseScrubberOptions) {
       if (e.defaultPrevented) return;
 
       if (e.key === 'Enter') {
-        emitText(localText, 'enter');
+        const result = emitText(localText, 'enter');
         // Enter already committed; stop the blur it triggers from doing it again.
         cancelNextBlur.current = true;
         inputRef.current?.blur();
-        handlers.current.onEnter?.(parseValue ? parseValue(localText) : parseFloat(localText), e);
+        handlers.current.onEnter?.(
+          formatOnFocus ? (result ?? NaN) : parseValue ? parseValue(localText) : parseFloat(localText),
+          e,
+        );
       } else if (e.key === 'Escape') {
         cancelNextBlur.current = true;
         setLocalText(format(value));
@@ -688,7 +710,7 @@ export function useScrubber(options: UseScrubberOptions) {
         handlers.current.onArrowKey?.(direction, next, e);
       }
     },
-    [localText, emitText, format, value, enableKeyboardStep, stepValue, parseValue],
+    [localText, emitText, format, value, enableKeyboardStep, stepValue, formatOnFocus, parseValue],
   );
 
   const handleWheel = useCallback(
@@ -739,7 +761,12 @@ export function useScrubber(options: UseScrubberOptions) {
   // The unit suffix is only appended to a settled, valid number — never to a
   // formula being edited, and never to a rejected entry.
   const notTyping = !isFocused && committedError === null && localText !== '';
-  const shownText = notTyping && idleFormat ? idleFormat(localText) : localText;
+  const shownText =
+    keepFormat && !isDragging && localText !== ''
+      ? idleFormat(String(value))
+      : notTyping && idleFormat
+        ? idleFormat(localText)
+        : localText;
   const isSettled = notTyping && !isDragging;
   const displayText = isSettled && unit ? `${shownText} ${unit}` : shownText;
 
@@ -784,6 +811,7 @@ export function useScrubber(options: UseScrubberOptions) {
     autoComplete: 'off',
     spellCheck: false,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      setEditing(true);
       setLocalText(e.target.value);
       // Editing supersedes a previous rejection; the live draft takes over.
       if (formulaRef.current.e !== null) setFormulaState(formulaRef.current.f, null);

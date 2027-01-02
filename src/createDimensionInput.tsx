@@ -122,10 +122,10 @@ export function createDimensionInput(Base: BaseComponent, displayName: string) {
     const handleCommit = useCallback(
       (value: number, source: ChangeSource) => {
         onCommit?.(value, source);
-        // `value` is in display units; convert back for the mm callback.
-        onCommitMm?.(toMm(value, unit), source);
+        const unchanged = unit === Unit.INCH && value === displayValue;
+        onCommitMm?.(unchanged ? valueMm : toMm(value, unit), source);
       },
-      [onCommit, onCommitMm, unit],
+      [onCommit, onCommitMm, unit, displayValue, valueMm],
     );
 
     const inspectText = useCallback(
@@ -139,6 +139,7 @@ export function createDimensionInput(Base: BaseComponent, displayName: string) {
     return (
       <Base
         step={unit === Unit.INCH ? SIXTEENTH_INCH : undefined}
+        formatOnFocus={unit === Unit.INCH}
         {...rest}
         ref={ref}
         value={displayValue}

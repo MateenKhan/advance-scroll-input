@@ -1,4 +1,4 @@
-import { Unit, unitOfMark } from '../units';
+import { stackedSixteenthAt, straightenMarks, Unit, unitOfMark } from '../units';
 
 /**
  * Token categories. These drive both parsing and syntax highlighting, so the
@@ -133,10 +133,13 @@ export function tokenize(src: string): Token[] {
     }
 
     // ---- number ---------------------------------------------------------
-    if (isDigit(c) || (c === '.' && isDigit(src[i + 1] ?? ''))) {
+    if (isDigit(c) || stackedSixteenthAt(src, i) || (c === '.' && isDigit(src[i + 1] ?? ''))) {
       const start = i;
       while (i < src.length && isDigit(src[i])) i++;
-      if (src[i] === '.') {
+      const fraction = stackedSixteenthAt(src, i);
+      if (fraction) {
+        i += fraction.length;
+      } else if (src[i] === '.') {
         i++;
         while (i < src.length && isDigit(src[i])) i++;
       }
@@ -153,7 +156,8 @@ export function tokenize(src: string): Token[] {
         }
       }
       const text = src.slice(start, i);
-      push({ type: 'number', value: text, start, end: i, num: parseFloat(text) });
+      const num = parseFloat(fraction ? straightenMarks(text) : text);
+      push({ type: 'number', value: text, start, end: i, num });
 
       // A unit may follow, optionally separated by spaces.
       const afterSpaces = (() => {
